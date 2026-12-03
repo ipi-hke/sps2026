@@ -32,7 +32,6 @@ jobs:
         run: |
           mkdir -p _site
           cp Standuebersicht/index.html Standuebersicht/favicon.ico _site/
-          cp -r Standuebersicht/img _site/img
           cp _site/index.html _site/404.html   # SPA fallback, mirrors nginx try_files
           touch _site/.nojekyll
 
