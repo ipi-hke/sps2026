@@ -1,0 +1,44 @@
+# Deploys the booth overview page (Standuebersicht/) to GitHub Pages.
+# Only the web page is published; exhibitor PDF, demo list, booth plan and Images/ stay out.
+name: Deploy Standuebersicht to GitHub Pages
+
+on:
+  push:
+    branches: [SPS26]
+    paths:
+      - "Standuebersicht/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          cp Standuebersicht/index.html Standuebersicht/favicon.ico _site/
+          cp -r Standuebersicht/img _site/img
+          cp _site/index.html _site/404.html   # SPA fallback, mirrors nginx try_files
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
