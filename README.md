@@ -4,7 +4,9 @@ Booth overview page of IPI (TTZ Sonthofen, Hochschule Kempten) for SPS 2026, pub
 
 - `index.html`: the page (single file, all media embedded).
 - `slides/`: info slides (PDF) linked from the demo panels (`slides:` field in `DEMOS`).
-- `.github/workflows/pages.yml`: deploys on every push to `SPS26` that touches these files.
+- `.nojekyll`: serve files as they are (no Jekyll build).
+
+Deployment: GitHub Pages serves the `SPS26` branch root directly (Settings → Pages → Deploy from a branch → `SPS26` / `/ (root)`). Every push goes live after a minute or two; no workflow needed.
 
 Contacts are set per demo in `DEMOS` (`contact: [{n, mail}]`).
 
