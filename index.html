@@ -270,7 +270,7 @@ const TEXT = {
     brandSub: '<b>Technologietransferzentrum Sonthofen</b><br>Hochschule Kempten',
     event: '<b>SPS 2026</b> · Nürnberg<br>Halle 6 · Stand 240',
     mapLabel: '<b>Standplan</b> · Aussteller 6',
-    hint: 'Demo anklicken für Details',
+    hint: 'Demo anklicken · Ziehen dreht · Rad zoomt',
     here: 'Infostele',
     contact: 'Ansprechpartner', partner: 'Partner',
     tryIt: 'Am Stand selbst ausprobieren!', slides: 'Infofolien (PDF)', web: 'Website',
@@ -291,7 +291,7 @@ const TEXT = {
     brandSub: '<b>Technology Transfer Centre Sonthofen</b><br>Kempten University of Applied Sciences',
     event: '<b>SPS 2026</b> · Nuremberg<br>Hall 6 · Booth 240',
     mapLabel: '<b>Booth map</b> · Exhibitor 6',
-    hint: 'Click a demo for details',
+    hint: 'Click a demo · drag to rotate · scroll to zoom',
     here: 'Info screen',
     contact: 'Contact', partner: 'Partner',
     tryIt: 'Try it yourself at the booth!', slides: 'Info slides (PDF)', web: 'Website',
@@ -839,7 +839,7 @@ function build3D(){
   table(vibnTable, 1.6, 0.7);
 
   // Stele (Bildschirm zeigt nach Westen in den Gang)
-  const stele = new THREE.Group(); stele.position.set(STELE.x, 0, STELE.z); stele.rotation.y = STELE.rot; scene.add(stele);
+  const stele = new THREE.Group(); stele.position.set(STELE.x, 0.03, STELE.z); stele.rotation.y = STELE.rot; scene.add(stele);   // steht auf dem Standboden (3 cm)
   box(0.7, 0.03, 0.45, MAT.black, stele, 0, 0.015, 0);
   box(0.66, 2.0, 0.08, MAT.black, stele, 0, 1.03, 0);
   const stTex = screenTex('stele', 216, 504);
@@ -877,7 +877,7 @@ function build3D(){
     box(0.06, 1.62, 0.06, MAT.dark, p, -0.2, 0.92, -0.06);
     box(0.06, 1.62, 0.06, MAT.dark, p,  0.2, 0.92, -0.06);
     box(0.56, 0.025, 0.34, MAT.dark, p, 0, 0.84, 0.08);                        // Ablage
-    screen(p, 1.32, 0.74, 0, 1.56, -0.01, 0, tex);                             // ca. 60"
+    screen(p, 1.04, 0.585, 0, 1.5, -0.01, 0, tex);                             // ca. 47" (Rollwagen 1 und 2 stehen nur 1,10 m auseinander)
   }
 
   // Animierte Bildschirminhalte
@@ -1092,31 +1092,70 @@ function build3D(){
   /* ---- Kamera ---- */
   const OVERVIEW = { tx:1.95, ty:0.4, tz:1.55, r:11.6, el:66, az:-78 };
   const cam = Object.assign({}, OVERVIEW), goal = Object.assign({}, OVERVIEW);
+  let userCam = false, swayK = 1;   // userCam: Kamera manuell gedreht/gezoomt/verschoben
   function focus(i){
+    userCam = false;
     if (i < 0) { Object.assign(goal, OVERVIEW); return; }
     const d = DEMOS[i];
     Object.assign(goal, { tx:d.x, ty:0.55 + d.pinY*0.18, tz:d.z, r:(d.camR || 7.0) * 1.05, el:60, az:d.camAz !== undefined ? d.camAz : -78 });
   }
   function placeCamera(t){
-    const sway = Math.sin(t * 0.00012) * 5;              // langsames „Atmen“ der Kamera
+    swayK += ((userCam ? 0 : 1) - swayK) * 0.05;          // bei manueller Kamera kein „Atmen“
+    const sway = Math.sin(t * 0.00012) * 5 * swayK;      // langsames „Atmen“ der Kamera
     const az = THREE.MathUtils.degToRad(cam.az + sway), el = THREE.MathUtils.degToRad(cam.el + Math.sin(t*0.00009)*1.5);
     camera.position.set(cam.tx + cam.r*Math.cos(el)*Math.sin(az), cam.ty + cam.r*Math.sin(el), cam.tz + cam.r*Math.cos(el)*Math.cos(az));
     camera.lookAt(cam.tx, cam.ty, cam.tz);
   }
 
-  /* ---- Touch auf 3D ---- */
+  /* ---- Maus/Touch auf 3D: Tippen wählt, Ziehen dreht, Rechts-/Shift-Ziehen oder zwei Finger verschieben, Rad/Pinch zoomt ---- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let downPos = null;
-  canvas.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; });
+  const ptrs = new Map(); let downPos = null, moved = false, multi = false, pinch0 = null;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function takeControl(){
+    userCam = true; noteInteraction();
+    if (mode !== 'manual') { mode = 'manual'; document.body.classList.add('manual'); }
+  }
+  function both(key, fn){ goal[key] = fn(goal[key]); cam[key] = fn(cam[key]); }
+  function rotate(dx, dy){ both('az', a => a - dx * 0.3); both('el', e => clamp(e + dy * 0.25, 12, 88)); }
+  function zoom(f){ both('r', r => clamp(r * f, 2.5, 22)); }
+  function pan(dx, dy){
+    const az = THREE.MathUtils.degToRad(cam.az), u = cam.r * 0.0018, v = u / Math.max(0.35, Math.sin(THREE.MathUtils.degToRad(cam.el)));
+    const ddx = -dx * u * Math.cos(az) - dy * v * Math.sin(az), ddz = dx * u * Math.sin(az) - dy * v * Math.cos(az);
+    both('tx', x => clamp(x + ddx, -2, 6)); both('tz', z => clamp(z + ddz, -1.5, 4.5));
+  }
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY, pan: e.button === 2 || e.shiftKey || e.ctrlKey || e.metaKey });
+    if (ptrs.size === 1) { downPos = [e.clientX, e.clientY]; moved = false; multi = false; } else { multi = true; pinch0 = null; }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = (e.clientX - p.x) / stageScale, dy = (e.clientY - p.y) / stageScale;
+    p.x = e.clientX; p.y = e.clientY;
+    if (!moved && (multi || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 8)) moved = true;
+    if (!moved) return;
+    takeControl();
+    if (ptrs.size === 1) { if (p.pan) pan(dx, dy); else rotate(dx, dy); return; }
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (pinch0) { zoom(pinch0.d / Math.max(1, d)); pan((mx - pinch0.mx) / stageScale, (my - pinch0.my) / stageScale); }
+    pinch0 = { d, mx, my };
+  });
+  const release = e => { ptrs.delete(e.pointerId); pinch0 = null; };
+  canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('pointerup', e => {
-    if (!downPos || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 20) return;
+    const tap = ptrs.has(e.pointerId) && !moved && !multi;
+    release(e);
+    if (!tap) return;
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(hitboxes, false)[0];
     if (hit) select(current === hit.object.userData.i ? -1 : hit.object.userData.i, true);
-    else select(-1, true);
+    else if (!userCam) select(-1, true);
   });
+  canvas.parentElement.addEventListener('wheel', e => { e.preventDefault(); takeControl(); zoom(Math.exp(clamp(e.deltaY, -200, 200) * 0.0015)); }, { passive:false });
 
   /* ---- Pins projizieren ---- */
   const v3 = new THREE.Vector3();
