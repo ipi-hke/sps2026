@@ -1,12 +1,13 @@
-# Deploys the booth overview page (Standuebersicht/) to GitHub Pages.
-# Only the web page is published; exhibitor PDF, demo list, booth plan and Images/ stay out.
+# Deploys the booth overview page to GitHub Pages: index.html, favicon.ico and the demo slides.
 name: Deploy Standuebersicht to GitHub Pages
 
 on:
   push:
     branches: [SPS26]
     paths:
-      - "Standuebersicht/**"
+      - "index.html"
+      - "favicon.ico"
+      - "slides/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -31,7 +32,8 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp Standuebersicht/index.html Standuebersicht/favicon.ico _site/
+          cp index.html favicon.ico _site/
+          cp -r slides _site/slides
           cp _site/index.html _site/404.html   # SPA fallback, mirrors nginx try_files
           touch _site/.nojekyll
 
